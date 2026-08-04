@@ -183,19 +183,22 @@ export function SubjectsView() {
       <CursadaSummary summary={summary} />
 
       {groups.map(([key, { period, items }]) => (
-        <div key={key} className="flex flex-col gap-2.5">
-          <div className="flex items-center gap-2">
+        <div key={key} className="flex flex-col gap-3">
+          <div className="flex items-center gap-2 border-b pb-1.5">
+            {key === currentKey && (
+              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+            )}
             <h3 className="text-sm font-semibold">{periodLabel(period)}</h3>
             {key === currentKey && (
               <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-primary">
                 Actual
               </span>
             )}
-            <span className="text-xs text-muted-foreground">
-              ({items.length} {items.length === 1 ? 'materia' : 'materias'})
+            <span className="ml-auto text-xs text-muted-foreground">
+              {items.length} {items.length === 1 ? 'materia' : 'materias'}
             </span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((s) => (
               <SubjectCard
                 key={s.id}

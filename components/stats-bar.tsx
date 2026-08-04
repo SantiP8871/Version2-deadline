@@ -22,20 +22,53 @@ export function StatsBar({ deadlines }: StatsBarProps) {
   }, [deadlines])
 
   const items = [
-    { label: 'Pendientes', value: stats.pending, icon: ListTodo, color: 'text-foreground' },
-    { label: 'Próximos 7 días', value: stats.thisWeek, icon: CalendarClock, color: 'text-warning' },
-    { label: 'Críticos', value: stats.critical, icon: AlertTriangle, color: 'text-danger' },
-    { label: 'Aprobados', value: stats.approved, icon: CheckCircle2, color: 'text-success' },
+    {
+      label: 'Pendientes',
+      value: stats.pending,
+      icon: ListTodo,
+      color: 'text-foreground',
+      chip: 'bg-secondary text-foreground',
+    },
+    {
+      label: 'Próximos 7 días',
+      value: stats.thisWeek,
+      icon: CalendarClock,
+      color: 'text-warning',
+      chip: 'bg-warning/15 text-warning',
+    },
+    {
+      label: 'Críticos',
+      value: stats.critical,
+      icon: AlertTriangle,
+      color: 'text-danger',
+      chip: 'bg-danger/15 text-danger',
+    },
+    {
+      label: 'Aprobados',
+      value: stats.approved,
+      icon: CheckCircle2,
+      color: 'text-success',
+      chip: 'bg-success/15 text-success',
+    },
   ]
 
   return (
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {items.map((item) => (
-        <div key={item.label} className="glass-panel flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
-          <item.icon className={`size-4 shrink-0 ${item.color}`} aria-hidden="true" />
-          <div>
-            <dd className={`font-mono text-lg font-bold leading-6 ${item.color}`}>{item.value}</dd>
-            <dt className="text-xs text-muted-foreground">{item.label}</dt>
+        <div
+          key={item.label}
+          className="glass-panel flex items-center gap-3 rounded-xl border px-3.5 py-3"
+        >
+          <span
+            className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${item.chip}`}
+          >
+            <item.icon className="size-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <dd className={`font-mono text-2xl font-bold leading-none ${item.color}`}>
+              {item.value}
+            </dd>
+            <dt className="mt-1 truncate text-xs text-muted-foreground">{item.label}</dt>
           </div>
         </div>
       ))}

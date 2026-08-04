@@ -50,8 +50,14 @@ export function DeadlineItem({ deadline, onLoadResult, onEdit }: DeadlineItemPro
 
   return (
     <li
-      className={`flex items-start gap-2.5 rounded-lg border bg-secondary/40 p-2.5 ${
-        hasResult ? 'opacity-70' : ''
+      className={`flex items-start gap-2.5 rounded-lg border p-2.5 ${
+        hasResult
+          ? 'bg-secondary/40 opacity-70'
+          : overdue
+            ? 'border-danger/30 bg-danger/8'
+            : urgent
+              ? 'border-warning/30 bg-warning/8'
+              : 'bg-secondary/40'
       }`}
       style={{ borderLeft: `3px solid ${subject.color}` }}
     >
