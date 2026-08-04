@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from 'react'
 import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
   ChevronDown,
   GraduationCap,
   Plus,
@@ -26,9 +29,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { AcademicStatus, GradeEntry, Period, Subject, SubjectKind } from '@/lib/types'
+import type {
+  AcademicStatus,
+  Deadline,
+  GradeEntry,
+  Period,
+  Subject,
+  SubjectKind,
+} from '@/lib/types'
 import {
   currentPeriod,
+  deadlineName,
+  getTypeLabel,
   periodKey,
   periodLabel,
   subjectColorFor,
@@ -40,15 +52,19 @@ import {
   setGradeConfig,
   updateSubject,
   useCareer,
+  useDeadlines,
 } from '@/lib/store'
 import {
   effectiveStatus,
   formatAverage,
   gradeAverage,
+  isAtRisk,
+  overallAverage,
   STATUS_META,
   STATUS_ORDER,
   suggestStatus,
 } from '@/lib/academic'
+import { countdownLabel, daysUntil, formatShortDate } from '@/lib/date-utils'
 
 function newId() {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -64,12 +80,51 @@ function clampGrade(raw: string): number | null {
 
 export function SubjectsView() {
   const career = useCareer()
+  const deadlines = useDeadlines()
   const { subjects, gradeConfig } = career
   const [addOpen, setAddOpen] = useState(false)
   const [criteriaOpen, setCriteriaOpen] = useState(false)
 
   const current = currentPeriod(career)
   const currentKey = periodKey(current)
+
+  // Plazos agrupados por materia (para mostrarlos dentro de cada tarjeta).
+  const deadlinesBySubject = useMemo(() => {
+    const map = new Map<string, Deadline[]>()
+    for (const d of deadlines) {
+      const arr = map.get(d.subjectId)
+      if (arr) arr.push(d)
+      else map.set(d.subjectId, [d])
+    }
+    return map
+  }, [deadlines])
+
+  // Cuántos plazos pendientes ya vencidos arrastra cada materia.
+  const overdueBySubject = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const d of deadlines) {
+      if (d.status === 'pendiente' && daysUntil(d.date) < 0) {
+        map.set(d.subjectId, (map.get(d.subjectId) ?? 0) + 1)
+      }
+    }
+    return map
+  }, [deadlines])
+
+  // Resumen de cursada: promedio general y conteo por situación / riesgo.
+  const summary = useMemo(() => {
+    const counts = { promocion: 0, regular: 0, libre: 0, aprobada: 0, enCurso: 0, atRisk: 0 }
+    for (const s of subjects) {
+      const status = effectiveStatus(s, gradeConfig)
+      const overdue = overdueBySubject.get(s.id) ?? 0
+      if (status === 'promocion') counts.promocion++
+      else if (status === 'regular') counts.regular++
+      else if (status === 'libre') counts.libre++
+      else if (status === 'aprobada') counts.aprobada++
+      else counts.enCurso++
+      if (isAtRisk(status, overdue)) counts.atRisk++
+    }
+    return { ...counts, total: subjects.length, average: overallAverage(subjects) }
+  }, [subjects, gradeConfig, overdueBySubject])
 
   // Agrupa materias por período; el actual primero, luego los demás descendentes.
   const groups = useMemo(() => {
@@ -122,6 +177,8 @@ export function SubjectsView() {
         </div>
       </div>
 
+      <CursadaSummary summary={summary} />
+
       {groups.map(([key, { period, items }]) => (
         <div key={key} className="flex flex-col gap-2.5">
           <div className="flex items-center gap-2">
@@ -137,7 +194,13 @@ export function SubjectsView() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {items.map((s) => (
-              <SubjectCard key={s.id} subject={s} config={gradeConfig} />
+              <SubjectCard
+                key={s.id}
+                subject={s}
+                config={gradeConfig}
+                deadlines={deadlinesBySubject.get(s.id) ?? []}
+                overduePending={overdueBySubject.get(s.id) ?? 0}
+              />
             ))}
           </div>
         </div>
@@ -160,14 +223,78 @@ export function SubjectsView() {
   )
 }
 
+// ── Resumen de cursada ───────────────────────────────────────────
+
+interface Summary {
+  total: number
+  promocion: number
+  regular: number
+  libre: number
+  aprobada: number
+  enCurso: number
+  atRisk: number
+  average: number | null
+}
+
+function CursadaSummary({ summary }: { summary: Summary }) {
+  const chips: { label: string; value: number; dotClass: string }[] = [
+    { label: 'Promociona', value: summary.promocion, dotClass: 'bg-success' },
+    { label: 'Regular', value: summary.regular, dotClass: 'bg-info' },
+    { label: 'En curso', value: summary.enCurso, dotClass: 'bg-muted-foreground' },
+    { label: 'Libre', value: summary.libre, dotClass: 'bg-danger' },
+  ]
+  if (summary.aprobada > 0) {
+    chips.push({ label: 'Aprobadas', value: summary.aprobada, dotClass: 'bg-success' })
+  }
+
+  return (
+    <div className="glass-panel flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-3">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+          <GraduationCap className="size-5" aria-hidden="true" />
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Promedio general</p>
+          <p className="text-2xl font-bold leading-none tabular-nums">
+            {formatAverage(summary.average)}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        {chips.map((c) => (
+          <div key={c.label} className="flex items-center gap-1.5">
+            <span className={`size-2 rounded-full ${c.dotClass}`} aria-hidden="true" />
+            <span className="text-sm font-semibold tabular-nums">{c.value}</span>
+            <span className="text-xs text-muted-foreground">{c.label}</span>
+          </div>
+        ))}
+      </div>
+
+      {summary.atRisk > 0 && (
+        <div className="flex items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 py-1.5 text-danger">
+          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+          <span className="text-xs font-semibold text-pretty">
+            {summary.atRisk} {summary.atRisk === 1 ? 'materia en riesgo' : 'materias en riesgo'}
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Tarjeta de materia ───────────────────────────────────────────
 
 function SubjectCard({
   subject,
   config,
+  deadlines,
+  overduePending,
 }: {
   subject: Subject
   config: { promocion: number; regular: number }
+  deadlines: Deadline[]
+  overduePending: number
 }) {
   const [expanded, setExpanded] = useState(false)
   const [newLabel, setNewLabel] = useState('')
@@ -178,6 +305,15 @@ function SubjectCard({
   const status = effectiveStatus(subject, config)
   const suggested = suggestStatus(subject, config)
   const meta = STATUS_META[status]
+  const atRisk = isAtRisk(status, overduePending)
+
+  // Plazos de la materia: pendientes (por fecha ascendente) y cumplidos.
+  const pending = deadlines
+    .filter((d) => d.status === 'pendiente')
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const done = deadlines
+    .filter((d) => d.status === 'cumplido')
+    .sort((a, b) => b.date.localeCompare(a.date))
 
   const addGrade = () => {
     const value = clampGrade(newValue)
@@ -221,7 +357,11 @@ function SubjectCard({
   }
 
   return (
-    <div className="glass-panel flex flex-col rounded-xl border p-3">
+    <div
+      className={`glass-panel flex flex-col rounded-xl border p-3 ${
+        atRisk ? 'border-danger/40 ring-1 ring-danger/20' : ''
+      }`}
+    >
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
@@ -234,7 +374,15 @@ function SubjectCard({
           aria-hidden="true"
         />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{subject.name}</span>
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-sm font-semibold">{subject.name}</span>
+            {atRisk && (
+              <AlertTriangle
+                className="size-3.5 shrink-0 text-danger"
+                aria-label="En riesgo"
+              />
+            )}
+          </span>
           <span className="text-xs text-muted-foreground">
             {subjectKindLabel(subject.kind)} · {grades.length}{' '}
             {grades.length === 1 ? 'nota' : 'notas'}
@@ -256,6 +404,84 @@ function SubjectCard({
 
       {expanded && (
         <div className="mt-3 flex flex-col gap-3 border-t pt-3">
+          {/* Motivo del riesgo */}
+          {atRisk && (
+            <div className="flex items-start gap-2 rounded-lg bg-danger/10 p-2.5 text-danger">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <p className="text-xs font-medium text-pretty">
+                {status === 'libre'
+                  ? 'El promedio actual no alcanza la regularidad.'
+                  : `Tenés ${overduePending} ${
+                      overduePending === 1 ? 'entrega vencida' : 'entregas vencidas'
+                    } sin cumplir.`}
+              </p>
+            </div>
+          )}
+
+          {/* Plazos vinculados a la materia */}
+          <div className="flex flex-col gap-1.5">
+            <Label className="text-xs">Plazos</Label>
+            {deadlines.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-pretty">
+                Sin plazos cargados. Los TP y exámenes que agregues a esta materia aparecen acá.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {pending.map((d) => {
+                  const overdue = daysUntil(d.date) < 0
+                  return (
+                    <li
+                      key={d.id}
+                      className="flex items-center gap-2 rounded-md bg-secondary/40 px-2 py-1.5"
+                    >
+                      <CalendarClock
+                        className={`size-3.5 shrink-0 ${overdue ? 'text-danger' : 'text-muted-foreground'}`}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                        {deadlineName(d)}
+                      </span>
+                      <span className="shrink-0 text-[0.7rem] text-muted-foreground">
+                        {getTypeLabel(d.type)}
+                      </span>
+                      <span
+                        className={`shrink-0 text-[0.7rem] font-semibold tabular-nums ${
+                          overdue ? 'text-danger' : 'text-muted-foreground'
+                        }`}
+                      >
+                        {countdownLabel(d.date)}
+                      </span>
+                    </li>
+                  )
+                })}
+                {done.map((d) => (
+                  <li
+                    key={d.id}
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 opacity-70"
+                  >
+                    <CheckCircle2
+                      className={`size-3.5 shrink-0 ${
+                        d.result === 'reprobado' ? 'text-danger' : 'text-success'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-xs font-medium line-through">
+                      {deadlineName(d)}
+                    </span>
+                    <span className="shrink-0 text-[0.7rem] text-muted-foreground tabular-nums">
+                      {formatShortDate(d.date)}
+                    </span>
+                    {d.grade != null && (
+                      <span className="shrink-0 text-[0.7rem] font-semibold tabular-nums">
+                        {d.grade}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
           {/* Notas */}
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs">Notas</Label>

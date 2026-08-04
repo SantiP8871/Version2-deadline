@@ -1,6 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { todayISO } from './date-utils'
 import type { CareerContext, Deadline, GradeConfig, Period, Subject } from './types'
 import {
   currentPeriod,
@@ -263,4 +264,62 @@ function getThemeSnapshot(): Theme {
 
 export function useTheme(): Theme {
   return useSyncExternalStore(subscribeTheme, getThemeSnapshot, () => 'oscuro' as Theme)
+}
+
+// ── Respaldo: exportar / importar todos los datos ────────────────
+
+export interface BackupData {
+  app: 'deadlineheat'
+  version: 1
+  exportedAt: string
+  deadlines: Deadline[]
+  career: CareerContext
+  theme: Theme
+}
+
+/** Reúne todo el estado local en un objeto serializable. */
+export function exportData(): BackupData {
+  return {
+    app: 'deadlineheat',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    deadlines: read(),
+    career: readCareer(),
+    theme: readTheme(),
+  }
+}
+
+/** Nombre de archivo sugerido para el respaldo, ej. "deadlineheat-2026-08-04.json". */
+export function backupFileName(): string {
+  return `deadlineheat-${todayISO()}.json`
+}
+
+/**
+ * Valida y aplica un respaldo. Reemplaza plazos + carrera + tema.
+ * Devuelve un error legible si el archivo no es válido.
+ */
+export function importData(parsed: unknown): { ok: boolean; error?: string } {
+  if (!parsed || typeof parsed !== 'object') {
+    return { ok: false, error: 'El archivo no tiene un formato válido.' }
+  }
+  const data = parsed as Partial<BackupData>
+  if (data.app !== 'deadlineheat') {
+    return { ok: false, error: 'Este archivo no es un respaldo de DeadlineHeat.' }
+  }
+  if (!Array.isArray(data.deadlines) || !data.career || typeof data.career !== 'object') {
+    return { ok: false, error: 'El respaldo está incompleto o dañado.' }
+  }
+  // Aplica plazos (con migración de esquemas viejos) y carrera (normalizando materias).
+  write(migrate(data.deadlines as unknown[]))
+  const mergedCareer: CareerContext = { ...DEFAULT_CAREER, ...data.career }
+  const fallbackPeriod = currentPeriod(mergedCareer)
+  mergedCareer.subjects = (mergedCareer.subjects ?? []).map((s) =>
+    normalizeSubject(s, fallbackPeriod),
+  )
+  mergedCareer.gradeConfig = { ...DEFAULT_GRADE_CONFIG, ...(data.career.gradeConfig ?? {}) }
+  setCareer(mergedCareer)
+  if (data.theme === 'claro' || data.theme === 'pastel' || data.theme === 'oscuro') {
+    setTheme(data.theme)
+  }
+  return { ok: true }
 }

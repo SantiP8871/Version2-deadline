@@ -88,3 +88,22 @@ export const STATUS_ORDER: AcademicStatus[] = [
   'aprobada',
   'libre',
 ]
+
+/** Promedio general de la carrera: media de los promedios de las materias con notas. */
+export function overallAverage(subjects: Subject[]): number | null {
+  const avgs = subjects
+    .map((s) => gradeAverage(s.grades))
+    .filter((a): a is number => a != null)
+  if (avgs.length === 0) return null
+  return avgs.reduce((acc, a) => acc + a, 0) / avgs.length
+}
+
+/**
+ * Una materia está "en riesgo" si su situación es libre, o si arrastra plazos
+ * pendientes ya vencidos (señal de que se está atrasando). Nunca marca en
+ * riesgo materias ya promocionadas o aprobadas.
+ */
+export function isAtRisk(status: AcademicStatus, overduePending: number): boolean {
+  if (status === 'aprobada' || status === 'promocion') return false
+  return status === 'libre' || overduePending > 0
+}

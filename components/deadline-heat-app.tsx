@@ -7,6 +7,7 @@ import type { Deadline, SubjectId } from '@/lib/types'
 import { useCareer, useDeadlines } from '@/lib/store'
 import { CalendarView } from './calendar-view'
 import { CareerBadge } from './career-badge'
+import { DataBackup } from './data-backup'
 import { DayDialog } from './day-dialog'
 import { DeadlineForm } from './deadline-form'
 import { ResultDialog } from './result-dialog'
@@ -77,7 +78,10 @@ export function DeadlineHeatApp() {
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
-          <ThemeSelector />
+          <div className="flex items-center gap-2">
+            <ThemeSelector />
+            <DataBackup />
+          </div>
           {view === 'calendario' && (
             <Button
               onClick={() => openNewForm()}
