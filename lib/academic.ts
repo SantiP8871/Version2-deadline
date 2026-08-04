@@ -107,3 +107,41 @@ export function isAtRisk(status: AcademicStatus, overduePending: number): boolea
   if (status === 'aprobada' || status === 'promocion') return false
   return status === 'libre' || overduePending > 0
 }
+
+/** Rango de notas válido para el cálculo de proyección. */
+export const MIN_GRADE = 1
+export const MAX_GRADE = 10
+
+export interface Projection {
+  /** Promedio que necesitás en las notas que faltan para alcanzar el objetivo. */
+  requiredAvg: number
+  /** true si ya está garantizado incluso sacando la nota mínima en las que faltan. */
+  alreadyMet: boolean
+  /** true si es imposible: ni sacando 10 en todas las restantes se llega. */
+  impossible: boolean
+}
+
+/**
+ * Dado el promedio acumulado en `count` notas, calcula qué promedio necesitás
+ * en las `remaining` notas que faltan para que el promedio final sea ≥ target.
+ *
+ * Ej: tenés un 7 (count=1) y faltan 1 (remaining=1) con target 8 →
+ * necesitás (8·2 − 7)/1 = 9.
+ */
+export function projectNeeded(
+  grades: GradeEntry[] | undefined,
+  remaining: number,
+  target: number,
+): Projection | null {
+  if (remaining <= 0) return null
+  const count = grades?.length ?? 0
+  const sum = (grades ?? []).reduce((acc, g) => acc + g.value, 0)
+  const total = count + remaining
+  const requiredSum = target * total - sum
+  const requiredAvg = requiredSum / remaining
+  return {
+    requiredAvg,
+    alreadyMet: requiredAvg <= MIN_GRADE,
+    impossible: requiredAvg > MAX_GRADE,
+  }
+}

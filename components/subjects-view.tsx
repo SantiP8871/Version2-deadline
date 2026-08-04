@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Plus,
   SlidersHorizontal,
+  Target,
   Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -59,6 +60,9 @@ import {
   formatAverage,
   gradeAverage,
   isAtRisk,
+  MAX_GRADE,
+  type Projection,
+  projectNeeded,
   STATUS_META,
   STATUS_ORDER,
   suggestStatus,
@@ -292,6 +296,45 @@ function CursadaSummary({ summary }: { summary: Summary }) {
   )
 }
 
+// ── Línea de proyección "¿cuánto necesito?" ──────────────────────
+
+function ProjectionLine({
+  label,
+  target,
+  projection,
+}: {
+  label: string
+  target: number
+  projection: Projection | null
+}) {
+  if (!projection) return null
+  const round1 = (v: number) => Math.round(v * 10) / 10
+
+  let marker: string
+  let text: string
+  let className: string
+  if (projection.alreadyMet) {
+    marker = '✓'
+    text = `Ya asegurás ${label} (objetivo ≥${target})`
+    className = 'text-success'
+  } else if (projection.impossible) {
+    marker = '✕'
+    text = `No llegás a ${label}: necesitarías más de ${MAX_GRADE}`
+    className = 'text-danger'
+  } else {
+    marker = String(round1(projection.requiredAvg))
+    text = `de promedio en las que faltan para ${label} (≥${target})`
+    className = 'text-foreground'
+  }
+
+  return (
+    <p className={`text-xs text-pretty ${className}`}>
+      <span className="mr-1 font-semibold tabular-nums">{marker}</span>
+      {text}
+    </p>
+  )
+}
+
 // ── Tarjeta de materia ───────────────────────────────────────────
 
 function SubjectCard({
@@ -308,6 +351,7 @@ function SubjectCard({
   const [expanded, setExpanded] = useState(false)
   const [newLabel, setNewLabel] = useState('')
   const [newValue, setNewValue] = useState('')
+  const [remaining, setRemaining] = useState(1)
 
   const grades = subject.grades ?? []
   const avg = gradeAverage(grades)
@@ -315,6 +359,10 @@ function SubjectCard({
   const suggested = suggestStatus(subject, config)
   const meta = STATUS_META[status]
   const atRisk = isAtRisk(status, overduePending)
+
+  // ¿Qué promedio necesitás en las notas que faltan para promocionar / regularizar?
+  const promoProj = projectNeeded(grades, remaining, config.promocion)
+  const regProj = projectNeeded(grades, remaining, config.regular)
 
   // Plazos de la materia: pendientes (por fecha ascendente) y cumplidos.
   const pending = deadlines
@@ -575,6 +623,53 @@ function SubjectCard({
               </Button>
             </div>
           </div>
+
+          {/* ¿Cuánto necesito? — proyección de notas */}
+          {status !== 'aprobada' && (
+            <div className="flex flex-col gap-2 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-semibold">
+                  <Target className="size-3.5 text-primary" aria-hidden="true" />
+                  ¿Cuánto necesito?
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <label
+                    htmlFor={`remaining-${subject.id}`}
+                    className="text-xs text-muted-foreground"
+                  >
+                    Notas que faltan
+                  </label>
+                  <Input
+                    id={`remaining-${subject.id}`}
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={remaining}
+                    onChange={(e) => {
+                      const n = Math.round(Number(e.target.value))
+                      setRemaining(Number.isFinite(n) && n >= 1 ? Math.min(n, 20) : 1)
+                    }}
+                    className="h-8 w-14 text-center"
+                    aria-label="Cantidad de notas que faltan"
+                  />
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <ProjectionLine
+                  label="promocionar"
+                  target={config.promocion}
+                  projection={promoProj}
+                />
+                {!promoProj?.alreadyMet && (
+                  <ProjectionLine
+                    label="regularizar"
+                    target={config.regular}
+                    projection={regProj}
+                  />
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Estado */}
           <div className="flex flex-col gap-1.5">
