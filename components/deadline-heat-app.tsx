@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Flame, GraduationCap, Plus } from 'lucide-react'
+import { CalendarDays, Flame, GraduationCap, Layers, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { Deadline, SubjectId } from '@/lib/types'
 import { useCareer, useDeadlines } from '@/lib/store'
@@ -12,8 +12,11 @@ import { DeadlineForm } from './deadline-form'
 import { ResultDialog } from './result-dialog'
 import { StatsBar } from './stats-bar'
 import { SubjectFilter } from './subject-filter'
+import { SubjectsView } from './subjects-view'
 import { ThemeSelector } from './theme-selector'
 import { UpcomingPanel } from './upcoming-panel'
+
+type View = 'calendario' | 'materias'
 
 export function DeadlineHeatApp() {
   const deadlines = useDeadlines()
@@ -21,6 +24,7 @@ export function DeadlineHeatApp() {
   // Sin materias configuradas → guiar al setup antes de poder cargar plazos
   const needsSetup = career.subjects.length === 0
   const [configOpen, setConfigOpen] = useState(false)
+  const [view, setView] = useState<View>('calendario')
 
   const [filter, setFilter] = useState<SubjectId | null>(null)
   const [month, setMonth] = useState(() => {
@@ -74,12 +78,49 @@ export function DeadlineHeatApp() {
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
           <ThemeSelector />
-          <Button onClick={() => openNewForm()} disabled={needsSetup} className="hidden sm:inline-flex">
-            <Plus className="size-4" />
-            Nuevo plazo
-          </Button>
+          {view === 'calendario' && (
+            <Button
+              onClick={() => openNewForm()}
+              disabled={needsSetup}
+              className="hidden sm:inline-flex"
+            >
+              <Plus className="size-4" />
+              Nuevo plazo
+            </Button>
+          )}
         </div>
       </header>
+
+      <div
+        className="grid grid-cols-2 gap-1 rounded-lg bg-secondary/60 p-1 sm:max-w-xs"
+        role="tablist"
+        aria-label="Vista"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'calendario'}
+          onClick={() => setView('calendario')}
+          className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
+            view === 'calendario' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
+          }`}
+        >
+          <CalendarDays className="size-4" />
+          Calendario
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'materias'}
+          onClick={() => setView('materias')}
+          className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
+            view === 'materias' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
+          }`}
+        >
+          <Layers className="size-4" />
+          Materias
+        </button>
+      </div>
 
       {needsSetup && (
         <div className="flex flex-col items-start gap-3 rounded-xl border border-primary/40 bg-primary/10 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -97,30 +138,40 @@ export function DeadlineHeatApp() {
         </div>
       )}
 
-      <StatsBar deadlines={filtered} />
+      {view === 'calendario' ? (
+        <>
+          <StatsBar deadlines={filtered} />
 
-      <SubjectFilter selected={filter} onSelect={setFilter} />
+          <SubjectFilter selected={filter} onSelect={setFilter} />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-        <CalendarView
-          deadlines={filtered}
-          month={month}
-          onMonthChange={setMonth}
-          onDayClick={setDayOpen}
-        />
-        <UpcomingPanel deadlines={filtered} onLoadResult={openLoadResult} onEdit={openEditForm} />
-      </div>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+            <CalendarView
+              deadlines={filtered}
+              month={month}
+              onMonthChange={setMonth}
+              onDayClick={setDayOpen}
+            />
+            <UpcomingPanel
+              deadlines={filtered}
+              onLoadResult={openLoadResult}
+              onEdit={openEditForm}
+            />
+          </div>
 
-      {/* Floating add button on mobile */}
-      <Button
-        onClick={() => openNewForm()}
-        size="icon"
-        disabled={needsSetup}
-        className="fixed bottom-4 right-4 z-40 size-13 rounded-full shadow-lg sm:hidden"
-        aria-label="Nuevo plazo"
-      >
-        <Plus className="size-6" />
-      </Button>
+          {/* Floating add button on mobile */}
+          <Button
+            onClick={() => openNewForm()}
+            size="icon"
+            disabled={needsSetup}
+            className="fixed bottom-4 right-4 z-40 size-13 rounded-full shadow-lg sm:hidden"
+            aria-label="Nuevo plazo"
+          >
+            <Plus className="size-6" />
+          </Button>
+        </>
+      ) : (
+        <SubjectsView />
+      )}
 
       <DeadlineForm
         open={formOpen}

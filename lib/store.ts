@@ -1,8 +1,14 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
-import type { CareerContext, Deadline, Subject } from './types'
-import { DEFAULT_CAREER, LEGACY_SUBJECTS, UNKNOWN_SUBJECT } from './types'
+import type { CareerContext, Deadline, GradeConfig, Period, Subject } from './types'
+import {
+  currentPeriod,
+  DEFAULT_CAREER,
+  DEFAULT_GRADE_CONFIG,
+  LEGACY_SUBJECTS,
+  UNKNOWN_SUBJECT,
+} from './types'
 
 const STORAGE_KEY = 'deadlineheat-plazos-v1'
 const CAREER_KEY = 'deadlineheat-carrera-v1'
@@ -109,6 +115,17 @@ export function useDeadlines(): Deadline[] {
 let careerCache: CareerContext | null = null
 const careerListeners = new Set<() => void>()
 
+/** Completa los campos académicos que puedan faltar en materias guardadas antes. */
+function normalizeSubject(s: Subject, fallbackPeriod: Period): Subject {
+  return {
+    ...s,
+    kind: s.kind === 'taller' ? 'taller' : 'materia',
+    period: s.period ?? fallbackPeriod,
+    grades: Array.isArray(s.grades) ? s.grades : [],
+    statusOverride: s.statusOverride ?? null,
+  }
+}
+
 function readCareer(): CareerContext {
   if (careerCache) return careerCache
   try {
@@ -120,7 +137,11 @@ function readCareer(): CareerContext {
     if (!subjects) {
       subjects = read().length > 0 ? LEGACY_SUBJECTS : []
     }
-    careerCache = { ...DEFAULT_CAREER, ...parsed, subjects }
+    const merged: CareerContext = { ...DEFAULT_CAREER, ...parsed, subjects }
+    const fallbackPeriod = currentPeriod(merged)
+    merged.subjects = merged.subjects.map((s) => normalizeSubject(s, fallbackPeriod))
+    merged.gradeConfig = { ...DEFAULT_GRADE_CONFIG, ...(parsed.gradeConfig ?? {}) }
+    careerCache = merged
   } catch {
     careerCache = DEFAULT_CAREER
   }
@@ -141,6 +162,33 @@ export function setCareer(next: CareerContext) {
     // ignore
   }
   careerListeners.forEach((listener) => listener())
+}
+
+/** Actualiza una materia puntual (notas, estado, tipo, período…). */
+export function updateSubject(id: string, patch: Partial<Subject>) {
+  const career = readCareer()
+  setCareer({
+    ...career,
+    subjects: career.subjects.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+  })
+}
+
+/** Agrega una materia ya construida (usado para materias de períodos pasados). */
+export function addSubjectToCareer(subject: Subject) {
+  const career = readCareer()
+  setCareer({ ...career, subjects: [...career.subjects, subject] })
+}
+
+/** Elimina una materia de la configuración. */
+export function removeSubjectFromCareer(id: string) {
+  const career = readCareer()
+  setCareer({ ...career, subjects: career.subjects.filter((s) => s.id !== id) })
+}
+
+/** Actualiza los umbrales de aprobación/promoción. */
+export function setGradeConfig(config: GradeConfig) {
+  const career = readCareer()
+  setCareer({ ...career, gradeConfig: config })
 }
 
 function subscribeCareer(callback: () => void) {

@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { Subject } from '@/lib/types'
-import { careerLabel, subjectColorFor } from '@/lib/types'
+import { careerLabel, currentPeriod, subjectColorFor } from '@/lib/types'
 import { setCareer, useCareer } from '@/lib/store'
 
 function newSubjectId() {
@@ -67,7 +67,15 @@ export function CareerBadge({ open: controlledOpen, onOpenChange, hideBadge }: C
     if (!trimmed) return
     setSubjects((prev) => [
       ...prev,
-      { id: newSubjectId(), name: trimmed, color: subjectColorFor(prev.length) },
+      {
+        id: newSubjectId(),
+        name: trimmed,
+        color: subjectColorFor(prev.length),
+        kind: 'materia',
+        period: currentPeriod(career),
+        grades: [],
+        statusOverride: null,
+      },
     ])
     setNewSubject('')
   }
@@ -85,6 +93,7 @@ export function CareerBadge({ open: controlledOpen, onOpenChange, hideBadge }: C
     const total = Math.max(1, Math.min(10, Number(totalYears) || 3))
     const y = Math.max(1, Math.min(total, Number(year) || 1))
     setCareer({
+      ...career,
       name: name.trim(),
       year: y,
       semester: semester === '2' ? 2 : 1,

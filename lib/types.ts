@@ -6,9 +6,41 @@ export interface Subject {
   id: string
   name: string
   color: string // variable CSS, ej. 'var(--subject-1)'
+  // ── Seguimiento académico (opcionales → migración segura) ──
+  kind?: SubjectKind // materia (default) o taller — solo etiqueta
+  period?: Period // cuatrimestre/año de cursada (default: período actual)
+  grades?: GradeEntry[] // notas cargadas manualmente
+  statusOverride?: AcademicStatus | null // estado forzado a mano; null = usar sugerido
 }
 
 export type SubjectId = string
+
+/** Materia común vs. taller (por ahora solo cambia la etiqueta visible). */
+export type SubjectKind = 'materia' | 'taller'
+
+/** Período académico: año de carrera + cuatrimestre. */
+export interface Period {
+  year: number
+  semester: 1 | 2
+}
+
+/** Una nota cargada manualmente dentro de una materia. */
+export interface GradeEntry {
+  id: string
+  label: string // ej. "1er parcial", "TP integrador"
+  value: number // 1..10
+}
+
+/** Situación de la materia respecto a la regularización/promoción. */
+export type AcademicStatus = 'en-curso' | 'regular' | 'promocion' | 'aprobada' | 'libre'
+
+/** Umbrales configurables para sugerir el estado según el promedio. */
+export interface GradeConfig {
+  promocion: number // promedio ≥ este valor → promociona
+  regular: number // promedio ≥ este valor (y < promoción) → regular; por debajo → libre
+}
+
+export const DEFAULT_GRADE_CONFIG: GradeConfig = { promocion: 7, regular: 4 }
 
 /** Paleta cíclica de colores identificatorios para materias nuevas. */
 export const SUBJECT_COLOR_VARS = [
@@ -129,6 +161,7 @@ export interface CareerContext {
   semester: 1 | 2 // cuatrimestre
   totalYears: number
   subjects: Subject[]
+  gradeConfig: GradeConfig
 }
 
 export const DEFAULT_CAREER: CareerContext = {
@@ -137,6 +170,7 @@ export const DEFAULT_CAREER: CareerContext = {
   semester: 2,
   totalYears: 3,
   subjects: [],
+  gradeConfig: DEFAULT_GRADE_CONFIG,
 }
 
 const ORDINALS = ['1°', '2°', '3°', '4°', '5°', '6°']
@@ -144,4 +178,24 @@ const ORDINALS = ['1°', '2°', '3°', '4°', '5°', '6°']
 export function careerLabel(c: CareerContext) {
   const position = `Año ${c.year} de ${c.totalYears} — ${ORDINALS[c.semester - 1] ?? `${c.semester}°`} cuatrimestre`
   return c.name ? `${c.name} · ${position}` : position
+}
+
+/** Período actual de la carrera (año + cuatrimestre en curso). */
+export function currentPeriod(c: Pick<CareerContext, 'year' | 'semester'>): Period {
+  return { year: c.year, semester: c.semester }
+}
+
+/** Clave estable de un período para ordenar/agrupar, ej. "2026-2". */
+export function periodKey(p: Period): string {
+  return `${p.year}-${p.semester}`
+}
+
+/** Etiqueta legible de un período, ej. "2° cuatrimestre · Año 2". */
+export function periodLabel(p: Period): string {
+  return `${ORDINALS[p.semester - 1] ?? `${p.semester}°`} cuatrimestre · Año ${p.year}`
+}
+
+/** Etiqueta visible del tipo de materia. */
+export function subjectKindLabel(kind: SubjectKind | undefined): string {
+  return kind === 'taller' ? 'Taller' : 'Materia'
 }
