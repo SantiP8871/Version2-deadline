@@ -64,7 +64,7 @@ export function DeadlineHeatApp() {
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-4 p-3 pb-20 sm:p-5 sm:pb-8">
       <header className="flex items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
             <Flame className="size-6 text-primary" aria-hidden="true" />
             DeadlineHeat
