@@ -59,7 +59,6 @@ import {
   formatAverage,
   gradeAverage,
   isAtRisk,
-  overallAverage,
   STATUS_META,
   STATUS_ORDER,
   suggestStatus,
@@ -123,7 +122,7 @@ export function SubjectsView() {
       else counts.enCurso++
       if (isAtRisk(status, overdue)) counts.atRisk++
     }
-    return { ...counts, total: subjects.length, average: overallAverage(subjects) }
+    return { ...counts, total: subjects.length }
   }, [subjects, gradeConfig, overdueBySubject])
 
   // Agrupa materias por período; el actual primero, luego los demás descendentes.
@@ -233,49 +232,59 @@ interface Summary {
   aprobada: number
   enCurso: number
   atRisk: number
-  average: number | null
 }
 
 function CursadaSummary({ summary }: { summary: Summary }) {
-  const chips: { label: string; value: number; dotClass: string }[] = [
-    { label: 'Promociona', value: summary.promocion, dotClass: 'bg-success' },
-    { label: 'Regular', value: summary.regular, dotClass: 'bg-info' },
-    { label: 'En curso', value: summary.enCurso, dotClass: 'bg-muted-foreground' },
-    { label: 'Libre', value: summary.libre, dotClass: 'bg-danger' },
-  ]
-  if (summary.aprobada > 0) {
-    chips.push({ label: 'Aprobadas', value: summary.aprobada, dotClass: 'bg-success' })
-  }
+  if (summary.total === 0) return null
+
+  // Solo muestro los estados que tienen al menos una materia, para que se lea claro.
+  const tiles: { label: string; value: number; className: string }[] = [
+    {
+      label: 'Promocionás',
+      value: summary.promocion,
+      className: 'bg-success/12 text-success border-success/25',
+    },
+    {
+      label: 'Regularizás',
+      value: summary.regular,
+      className: 'bg-info/12 text-info border-info/25',
+    },
+    {
+      label: 'Aprobadas',
+      value: summary.aprobada,
+      className: 'bg-success/12 text-success border-success/25',
+    },
+    {
+      label: 'En curso',
+      value: summary.enCurso,
+      className: 'bg-secondary/60 text-muted-foreground border-border',
+    },
+    {
+      label: 'Libres',
+      value: summary.libre,
+      className: 'bg-danger/12 text-danger border-danger/25',
+    },
+  ].filter((t) => t.value > 0)
 
   return (
-    <div className="glass-panel flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-3">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-          <GraduationCap className="size-5" aria-hidden="true" />
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Promedio general</p>
-          <p className="text-2xl font-bold leading-none tabular-nums">
-            {formatAverage(summary.average)}
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        {chips.map((c) => (
-          <div key={c.label} className="flex items-center gap-1.5">
-            <span className={`size-2 rounded-full ${c.dotClass}`} aria-hidden="true" />
-            <span className="text-sm font-semibold tabular-nums">{c.value}</span>
-            <span className="text-xs text-muted-foreground">{c.label}</span>
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {tiles.map((t) => (
+          <div
+            key={t.label}
+            className={`flex flex-col gap-0.5 rounded-xl border px-3 py-2.5 ${t.className}`}
+          >
+            <span className="text-2xl font-bold leading-none tabular-nums">{t.value}</span>
+            <span className="text-xs font-medium">{t.label}</span>
           </div>
         ))}
       </div>
 
       {summary.atRisk > 0 && (
-        <div className="flex items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 py-1.5 text-danger">
+        <div className="flex items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 py-2 text-danger">
           <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
           <span className="text-xs font-semibold text-pretty">
-            {summary.atRisk} {summary.atRisk === 1 ? 'materia en riesgo' : 'materias en riesgo'}
+            {summary.atRisk} {summary.atRisk === 1 ? 'materia necesita atención' : 'materias necesitan atención'}
           </span>
         </div>
       )}
@@ -390,7 +399,7 @@ function SubjectCard({
           </span>
         </span>
         <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[0.7rem] font-semibold ${meta.badgeClass}`}
+          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${meta.badgeClass}`}
         >
           {meta.label}
         </span>
