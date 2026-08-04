@@ -123,7 +123,21 @@ export function DeadlineForm({ open, onOpenChange, editing, defaultDate }: Deadl
             <Label htmlFor="subject">Materia</Label>
             <Select value={subjectId} onValueChange={(v) => setSubjectId((v as SubjectId) ?? '')}>
               <SelectTrigger id="subject" className="w-full">
-                <SelectValue placeholder="Elegí una materia" />
+                <SelectValue placeholder="Elegí una materia">
+                  {(value) => {
+                    const s = subjects.find((sub) => sub.id === value)
+                    if (!s) return 'Elegí una materia'
+                    return (
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="size-2.5 rounded-full"
+                          style={{ backgroundColor: s.color }}
+                        />
+                        {s.name}
+                      </span>
+                    )
+                  }}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {subjects.map((s) => (
@@ -143,7 +157,9 @@ export function DeadlineForm({ open, onOpenChange, editing, defaultDate }: Deadl
               <Label htmlFor="type">Tipo</Label>
               <Select value={type} onValueChange={(v) => setType(v as DeadlineType)}>
                 <SelectTrigger id="type" className="w-full">
-                  <SelectValue />
+                  <SelectValue>
+                    {(value) => typeOptions.find((t) => t.id === value)?.label ?? ''}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {typeOptions.map((t) => (

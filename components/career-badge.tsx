@@ -167,7 +167,7 @@ export function CareerBadge({ open: controlledOpen, onOpenChange, hideBadge }: C
                 <Label htmlFor="career-semester">Cuatrim.</Label>
                 <Select value={semester} onValueChange={(v) => setSemester(v ?? '1')}>
                   <SelectTrigger id="career-semester" className="w-full">
-                    <SelectValue />
+                    <SelectValue>{(value) => (value === '2' ? '2°' : '1°')}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="1">1°</SelectItem>
