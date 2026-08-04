@@ -1,0 +1,147 @@
+// ── Materias dinámicas (Addendum 5) ──────────────────────────────
+// Las materias las define el usuario; cada una recibe automáticamente
+// un color identificatorio (variable CSS tematizada, ver globals.css).
+
+export interface Subject {
+  id: string
+  name: string
+  color: string // variable CSS, ej. 'var(--subject-1)'
+}
+
+export type SubjectId = string
+
+/** Paleta cíclica de colores identificatorios para materias nuevas. */
+export const SUBJECT_COLOR_VARS = [
+  'var(--subject-1)',
+  'var(--subject-2)',
+  'var(--subject-3)',
+  'var(--subject-4)',
+  'var(--subject-5)',
+  'var(--subject-6)',
+  'var(--subject-7)',
+  'var(--subject-8)',
+] as const
+
+export function subjectColorFor(index: number): string {
+  return SUBJECT_COLOR_VARS[index % SUBJECT_COLOR_VARS.length]
+}
+
+/** Abreviatura corta derivada del nombre (ej. "Lógica y Estructura de Datos" → "LED"). */
+export function subjectShort(name: string): string {
+  const words = name
+    .split(/[\s/-]+/)
+    .filter((w) => w.length > 2 || /^\d/.test(w) || /[A-ZÁÉÍÓÚ0-9]/.test(w))
+  if (words.length === 0) return name.slice(0, 3).toUpperCase()
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase()
+  return words
+    .slice(0, 3)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase()
+}
+
+/** Materia fantasma para plazos cuya materia fue eliminada de la configuración. */
+export const UNKNOWN_SUBJECT: Subject = {
+  id: '__unknown__',
+  name: 'Materia eliminada',
+  color: 'var(--imp-bajo)',
+}
+
+/** Materias de la versión anterior, solo para migrar datos ya guardados. */
+export const LEGACY_SUBJECTS: Subject[] = [
+  { id: 'comunicacion', name: 'Comunicación', color: 'var(--subject-1)' },
+  { id: 'udi2', name: 'UDI 2', color: 'var(--subject-2)' },
+  { id: 'matematica', name: 'Matemática', color: 'var(--subject-3)' },
+  { id: 'administracion', name: 'Administración', color: 'var(--subject-4)' },
+  { id: 'tecnologia-informacion', name: 'Tecnología de la Información', color: 'var(--subject-5)' },
+  { id: 'logica-estructura-datos', name: 'Lógica y Estructura de Datos', color: 'var(--subject-6)' },
+  { id: 'ingenieria-software-1', name: 'Ingeniería de Software 1', color: 'var(--subject-7)' },
+  { id: 'sistemas-operativos', name: 'Sistemas Operativos', color: 'var(--subject-8)' },
+]
+
+// Base types selectable when creating a deadline (Addendum 2)
+export const DEADLINE_TYPES = [
+  { id: 'tp', label: 'Trabajo práctico' },
+  { id: 'examen', label: 'Examen' },
+] as const
+
+// Types only created via the "reprobado" linked-instance flow (Addendum 2)
+export const LINKED_TYPES = [
+  { id: 'recuperatorio', label: 'Recuperatorio' },
+  { id: 'final', label: 'Final' },
+] as const
+
+export type DeadlineType = (typeof DEADLINE_TYPES)[number]['id'] | (typeof LINKED_TYPES)[number]['id']
+
+export function getTypeLabel(id: DeadlineType) {
+  return (
+    DEADLINE_TYPES.find((t) => t.id === id)?.label ??
+    LINKED_TYPES.find((t) => t.id === id)?.label ??
+    'Trabajo práctico'
+  )
+}
+
+export const IMPORTANCE_LEVELS = [
+  { id: 'bajo', label: 'Bajo', weight: 1 },
+  { id: 'medio', label: 'Medio', weight: 2 },
+  { id: 'alto', label: 'Alto', weight: 3 },
+  { id: 'critico', label: 'Crítico', weight: 5 },
+] as const
+
+export type Importance = (typeof IMPORTANCE_LEVELS)[number]['id']
+
+export function getImportance(id: Importance) {
+  return IMPORTANCE_LEVELS.find((l) => l.id === id) ?? IMPORTANCE_LEVELS[1]
+}
+
+export type DeadlineStatus = 'pendiente' | 'cumplido'
+export type DeadlineResult = 'aprobado' | 'reprobado' | null
+
+// Addendum 1: individual vs. grupal
+export type DeadlineMode = 'individual' | 'grupal'
+
+export interface Deadline {
+  id: string
+  title: string
+  subjectId: SubjectId
+  type: DeadlineType
+  date: string // yyyy-mm-dd
+  importance: Importance
+  status: DeadlineStatus
+  result: DeadlineResult
+  grade: number | null
+  // Addendum 1
+  mode: DeadlineMode
+  assignedPart: string | null // "mi parte / tema asignado" cuando es grupal
+  // Addendum 2: instancia vinculada (recuperatorio / final) al plazo original
+  linkedToId: string | null
+}
+
+/** Nombre visible de un plazo: título, o el tipo como fallback */
+export function deadlineName(d: Pick<Deadline, 'title' | 'type'>) {
+  return d.title || getTypeLabel(d.type)
+}
+
+// Addendum 5: carrera configurable (nombre, duración, materias)
+export interface CareerContext {
+  name: string
+  year: number // 1..totalYears
+  semester: 1 | 2 // cuatrimestre
+  totalYears: number
+  subjects: Subject[]
+}
+
+export const DEFAULT_CAREER: CareerContext = {
+  name: '',
+  year: 1,
+  semester: 2,
+  totalYears: 3,
+  subjects: [],
+}
+
+const ORDINALS = ['1°', '2°', '3°', '4°', '5°', '6°']
+
+export function careerLabel(c: CareerContext) {
+  const position = `Año ${c.year} de ${c.totalYears} — ${ORDINALS[c.semester - 1] ?? `${c.semester}°`} cuatrimestre`
+  return c.name ? `${c.name} · ${position}` : position
+}
