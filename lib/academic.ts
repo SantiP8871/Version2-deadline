@@ -2,7 +2,8 @@
 // (regular / promoción / libre) según umbrales configurables por el usuario.
 // El estado siempre puede sobreescribirse a mano (statusOverride).
 
-import type { AcademicStatus, GradeConfig, GradeEntry, Subject } from './types'
+import type { AcademicStatus, Deadline, GradeConfig, GradeEntry, Subject } from './types'
+import { deadlineName } from './types'
 
 /** Promedio de las notas cargadas, o null si no hay ninguna. */
 export function gradeAverage(grades: GradeEntry[] | undefined): number | null {
@@ -18,24 +19,58 @@ export function formatAverage(avg: number | null): string {
 }
 
 /**
- * Estado sugerido a partir de las notas y los umbrales.
+ * Estado sugerido a partir del promedio y los umbrales.
  * - Sin notas → "en curso"
- * - promedio ≥ promoción → "promociona"
+ * - promedio ≥ promoción → "promociona" (salvo que `blocked`, ver abajo → "regular")
  * - promedio ≥ regular → "regular"
  * - por debajo → "libre"
  * Nunca sugiere "aprobada": ese estado es una decisión manual (ej. aprobó el final).
+ *
+ * `blocked` (Addendum 6): true si hay un plazo marcado "obligatorio aprobar para
+ * promocionar" que está reprobado — aunque el promedio alcance, no promociona.
  */
-export function suggestStatus(subject: Subject, config: GradeConfig): AcademicStatus {
-  const avg = gradeAverage(subject.grades)
+export function suggestStatus(
+  avg: number | null,
+  config: GradeConfig,
+  blocked = false,
+): AcademicStatus {
   if (avg == null) return 'en-curso'
-  if (avg >= config.promocion) return 'promocion'
+  if (avg >= config.promocion) return blocked ? 'regular' : 'promocion'
   if (avg >= config.regular) return 'regular'
   return 'libre'
 }
 
 /** Estado efectivo: el override manual si existe, si no el sugerido. */
-export function effectiveStatus(subject: Subject, config: GradeConfig): AcademicStatus {
-  return subject.statusOverride ?? suggestStatus(subject, config)
+export function effectiveStatus(
+  subject: Subject,
+  avg: number | null,
+  config: GradeConfig,
+  blocked = false,
+): AcademicStatus {
+  return subject.statusOverride ?? suggestStatus(avg, config, blocked)
+}
+
+/**
+ * Notas provenientes de plazos (TP/Examen/Tarea) cumplidos: con nota numérica
+ * cargada y con "cuenta para el promedio" tildado (Addendum 6).
+ */
+export function deadlineGradeEntries(deadlines: Deadline[]): GradeEntry[] {
+  return deadlines
+    .filter((d) => d.status === 'cumplido' && d.grade != null && d.countsTowardAverage !== false)
+    .map((d) => ({ id: d.id, label: deadlineName(d), value: d.grade as number }))
+}
+
+/** Notas manuales de la materia + notas de plazos que cuentan para el promedio. */
+export function combinedGrades(subject: Subject, deadlines: Deadline[]): GradeEntry[] {
+  return [...(subject.grades ?? []), ...deadlineGradeEntries(deadlines)]
+}
+
+/**
+ * true si algún plazo "obligatorio aprobar para promocionar" de la materia está
+ * cumplido y reprobado — bloquea la promoción aunque el promedio alcance.
+ */
+export function isBlockedFromPromotion(deadlines: Deadline[]): boolean {
+  return deadlines.some((d) => d.mandatoryPass && d.status === 'cumplido' && d.result === 'reprobado')
 }
 
 export interface StatusMeta {

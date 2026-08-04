@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { AlertTriangle, CalendarClock, CheckCircle2, ListTodo } from 'lucide-react'
+import { AlertOctagon, AlertTriangle, CalendarClock, ListTodo } from 'lucide-react'
 import type { Deadline } from '@/lib/types'
 import { daysUntil } from '@/lib/date-utils'
 
@@ -17,8 +17,13 @@ export function StatsBar({ deadlines }: StatsBarProps) {
       return days >= 0 && days <= 7
     })
     const critical = pending.filter((d) => d.importance === 'critico')
-    const approved = deadlines.filter((d) => d.result === 'aprobado')
-    return { pending: pending.length, thisWeek: thisWeek.length, critical: critical.length, approved: approved.length }
+    const overdue = pending.filter((d) => daysUntil(d.date) < 0)
+    return {
+      pending: pending.length,
+      thisWeek: thisWeek.length,
+      critical: critical.length,
+      overdue: overdue.length,
+    }
   }, [deadlines])
 
   const items = [
@@ -44,11 +49,11 @@ export function StatsBar({ deadlines }: StatsBarProps) {
       chip: 'bg-danger/15 text-danger',
     },
     {
-      label: 'Aprobados',
-      value: stats.approved,
-      icon: CheckCircle2,
-      color: 'text-success',
-      chip: 'bg-success/15 text-success',
+      label: 'Vencidos',
+      value: stats.overdue,
+      icon: AlertOctagon,
+      color: 'text-danger',
+      chip: 'bg-danger/15 text-danger',
     },
   ]
 

@@ -20,8 +20,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { Deadline, DeadlineMode, DeadlineType, Importance, SubjectId } from '@/lib/types'
-import { DEADLINE_TYPES, IMPORTANCE_LEVELS, LINKED_TYPES } from '@/lib/types'
+import type {
+  Deadline,
+  DeadlineMode,
+  DeadlineModality,
+  DeadlineType,
+  Importance,
+  SubjectId,
+} from '@/lib/types'
+import {
+  DEADLINE_TYPES,
+  IMPORTANCE_LEVELS,
+  LINKED_TYPES,
+  MODALITY_OPTIONS,
+  typeAllowsModality,
+} from '@/lib/types'
 import { addDeadline, updateDeadline, useCareer } from '@/lib/store'
 import { todayISO } from '@/lib/date-utils'
 
@@ -48,6 +61,8 @@ export function DeadlineForm({ open, onOpenChange, editing, defaultDate }: Deadl
   const [title, setTitle] = useState('')
   const [mode, setMode] = useState<DeadlineMode>('individual')
   const [assignedPart, setAssignedPart] = useState('')
+  const [modality, setModality] = useState<DeadlineModality | null>(null)
+  const [mandatoryPass, setMandatoryPass] = useState(false)
 
   useEffect(() => {
     if (open) {
@@ -59,6 +74,8 @@ export function DeadlineForm({ open, onOpenChange, editing, defaultDate }: Deadl
         setTitle(editing.title)
         setMode(editing.mode)
         setAssignedPart(editing.assignedPart ?? '')
+        setModality(editing.modality)
+        setMandatoryPass(editing.mandatoryPass)
       } else {
         setSubjectId(subjects[0]?.id ?? '')
         setType('tp')
@@ -67,6 +84,8 @@ export function DeadlineForm({ open, onOpenChange, editing, defaultDate }: Deadl
         setTitle('')
         setMode('individual')
         setAssignedPart('')
+        setModality(null)
+        setMandatoryPass(false)
       }
     }
   }, [open, editing, defaultDate, subjects])
@@ -82,6 +101,7 @@ export function DeadlineForm({ open, onOpenChange, editing, defaultDate }: Deadl
     e.preventDefault()
     if (!date || !subjectId) return
     const part = mode === 'grupal' ? assignedPart.trim() || null : null
+    const finalModality = typeAllowsModality(type) ? modality : null
     if (editing) {
       updateDeadline(editing.id, {
         subjectId,
@@ -91,6 +111,8 @@ export function DeadlineForm({ open, onOpenChange, editing, defaultDate }: Deadl
         title: title.trim(),
         mode,
         assignedPart: part,
+        modality: finalModality,
+        mandatoryPass,
       })
     } else {
       addDeadline({
@@ -102,6 +124,8 @@ export function DeadlineForm({ open, onOpenChange, editing, defaultDate }: Deadl
         mode,
         assignedPart: part,
         linkedToId: null,
+        modality: finalModality,
+        mandatoryPass,
       })
     }
     onOpenChange(false)
@@ -270,6 +294,52 @@ export function DeadlineForm({ open, onOpenChange, editing, defaultDate }: Deadl
               maxLength={60}
             />
           </div>
+
+          {typeAllowsModality(type) && (
+            <div className="flex flex-col gap-2">
+              <Label>
+                Modalidad <span className="text-muted-foreground">(opcional)</span>
+              </Label>
+              <div
+                className="grid grid-cols-2 gap-2"
+                role="radiogroup"
+                aria-label="Oral o escrito"
+              >
+                {MODALITY_OPTIONS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={modality === m.id}
+                    onClick={() => setModality(modality === m.id ? null : m.id)}
+                    className={`rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
+                      modality === m.id
+                        ? 'border-primary bg-primary/15 text-foreground'
+                        : 'border-input text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <label className="flex cursor-pointer items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={mandatoryPass}
+              onChange={(e) => setMandatoryPass(e.target.checked)}
+              className="mt-0.5 size-4 accent-primary"
+            />
+            <span>
+              Obligatorio aprobar para promocionar
+              <span className="block text-xs text-muted-foreground text-pretty">
+                Aunque no lleve nota — si lo marcás Reprobado, la materia no va a poder
+                promocionar hasta que lo apruebes.
+              </span>
+            </span>
+          </label>
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>

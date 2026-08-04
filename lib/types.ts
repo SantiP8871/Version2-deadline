@@ -11,6 +11,7 @@ export interface Subject {
   period?: Period // cuatrimestre/año de cursada (default: período actual)
   grades?: GradeEntry[] // notas cargadas manualmente
   statusOverride?: AcademicStatus | null // estado forzado a mano; null = usar sugerido
+  professor?: string // nombre del profesor/a — opcional, puede no saberse
 }
 
 export type SubjectId = string
@@ -92,10 +93,29 @@ export const LEGACY_SUBJECTS: Subject[] = [
 ]
 
 // Base types selectable when creating a deadline (Addendum 2)
+// "tarea" es más simple: no dispara el flujo de recuperatorio/final vinculado.
 export const DEADLINE_TYPES = [
   { id: 'tp', label: 'Trabajo práctico' },
   { id: 'examen', label: 'Examen' },
+  { id: 'tarea', label: 'Tarea' },
 ] as const
+
+// Modalidad — aplica solo a TP y Examen (Addendum 6)
+export const MODALITY_OPTIONS = [
+  { id: 'oral', label: 'Oral' },
+  { id: 'escrito', label: 'Escrito' },
+] as const
+
+export type DeadlineModality = (typeof MODALITY_OPTIONS)[number]['id']
+
+export function getModalityLabel(modality: DeadlineModality | null): string | null {
+  return MODALITY_OPTIONS.find((m) => m.id === modality)?.label ?? null
+}
+
+/** Tipos que admiten modalidad oral/escrito. */
+export function typeAllowsModality(type: DeadlineType): boolean {
+  return type === 'tp' || type === 'examen'
+}
 
 // Types only created via the "reprobado" linked-instance flow (Addendum 2)
 export const LINKED_TYPES = [
@@ -147,6 +167,11 @@ export interface Deadline {
   assignedPart: string | null // "mi parte / tema asignado" cuando es grupal
   // Addendum 2: instancia vinculada (recuperatorio / final) al plazo original
   linkedToId: string | null
+  // Addendum 6: modalidad (solo TP/Examen), requisito obligatorio para promocionar
+  // aunque no lleve nota, y si la nota cuenta para el promedio de la materia.
+  modality: DeadlineModality | null
+  mandatoryPass: boolean
+  countsTowardAverage: boolean
 }
 
 /** Nombre visible de un plazo: título, o el tipo como fallback */

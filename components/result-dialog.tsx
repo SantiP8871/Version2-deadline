@@ -25,6 +25,7 @@ interface ResultDialogProps {
 export function ResultDialog({ deadline, onClose }: ResultDialogProps) {
   const [result, setResult] = useState<'aprobado' | 'reprobado'>('aprobado')
   const [grade, setGrade] = useState('')
+  const [countsTowardAverage, setCountsTowardAverage] = useState(true)
   const [createLinked, setCreateLinked] = useState(false)
   const [linkedType, setLinkedType] = useState<'recuperatorio' | 'final'>('recuperatorio')
   const [linkedDate, setLinkedDate] = useState('')
@@ -33,6 +34,7 @@ export function ResultDialog({ deadline, onClose }: ResultDialogProps) {
     if (deadline) {
       setResult(deadline.result ?? 'aprobado')
       setGrade(deadline.grade != null ? String(deadline.grade) : '')
+      setCountsTowardAverage(deadline.countsTowardAverage !== false)
       setCreateLinked(false)
       setLinkedType('recuperatorio')
       setLinkedDate('')
@@ -47,13 +49,16 @@ export function ResultDialog({ deadline, onClose }: ResultDialogProps) {
     e.preventDefault()
     if (result === 'reprobado' && createLinked && !linkedDate) return
     const parsed = grade.trim() === '' ? null : Number(grade)
+    const finalGrade = parsed != null && !Number.isNaN(parsed) ? parsed : null
     updateDeadline(deadline.id, {
       status: 'cumplido',
       result,
-      grade: parsed != null && !Number.isNaN(parsed) ? parsed : null,
+      grade: finalGrade,
+      countsTowardAverage: finalGrade != null ? countsTowardAverage : true,
     })
     if (result === 'reprobado' && createLinked && linkedDate) {
-      // Nueva instancia vinculada: hereda materia y (si aplica) tema/parte asignada
+      // Nueva instancia vinculada: hereda materia, modalidad y obligatoriedad
+      // (y, si aplica, tema/parte asignada)
       addDeadline({
         title: '',
         subjectId: deadline.subjectId,
@@ -63,6 +68,8 @@ export function ResultDialog({ deadline, onClose }: ResultDialogProps) {
         mode: deadline.mode,
         assignedPart: deadline.assignedPart,
         linkedToId: deadline.id,
+        modality: deadline.modality,
+        mandatoryPass: deadline.mandatoryPass,
       })
     }
     onClose()
@@ -128,6 +135,25 @@ export function ResultDialog({ deadline, onClose }: ResultDialogProps) {
               placeholder="Ej: 8"
             />
           </div>
+
+          {grade.trim() !== '' && (
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={countsTowardAverage}
+                onChange={(e) => setCountsTowardAverage(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              Contar esta nota para el promedio de la materia
+            </label>
+          )}
+
+          {deadline.mandatoryPass && result === 'reprobado' && (
+            <p className="rounded-lg bg-warning/10 p-2.5 text-xs font-medium text-warning text-pretty">
+              Este plazo es obligatorio para promocionar: si lo guardás como Reprobado, la materia
+              no va a poder promocionar hasta que lo apruebes.
+            </p>
+          )}
 
           {result === 'reprobado' && (
             <div className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3">

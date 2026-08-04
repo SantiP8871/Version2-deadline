@@ -29,6 +29,7 @@ function migrate(raw: unknown[]): Deadline[] {
     // Resultado viejo: "desaprobado" pasa a "reprobado"
     let result = (d.result as string | null) ?? null
     if (result === 'desaprobado') result = 'reprobado'
+    const modality = d.modality as string
     return {
       ...d,
       type,
@@ -36,6 +37,10 @@ function migrate(raw: unknown[]): Deadline[] {
       mode: (d.mode as string) === 'grupal' ? 'grupal' : 'individual',
       assignedPart: (d.assignedPart as string | null) ?? null,
       linkedToId: (d.linkedToId as string | null) ?? null,
+      // Addendum 6: plazos guardados antes de estos campos → defaults seguros
+      modality: modality === 'oral' || modality === 'escrito' ? modality : null,
+      mandatoryPass: Boolean(d.mandatoryPass),
+      countsTowardAverage: d.countsTowardAverage !== false,
     } as Deadline
   })
 }
@@ -67,13 +72,16 @@ function newId() {
     : `${Date.now()}-${Math.random()}`
 }
 
-export function addDeadline(input: Omit<Deadline, 'id' | 'status' | 'result' | 'grade'>): Deadline {
+export function addDeadline(
+  input: Omit<Deadline, 'id' | 'status' | 'result' | 'grade' | 'countsTowardAverage'>,
+): Deadline {
   const deadline: Deadline = {
     ...input,
     id: newId(),
     status: 'pendiente',
     result: null,
     grade: null,
+    countsTowardAverage: true,
   }
   write([...read(), deadline])
   return deadline
@@ -124,6 +132,7 @@ function normalizeSubject(s: Subject, fallbackPeriod: Period): Subject {
     period: s.period ?? fallbackPeriod,
     grades: Array.isArray(s.grades) ? s.grades : [],
     statusOverride: s.statusOverride ?? null,
+    professor: typeof s.professor === 'string' ? s.professor : undefined,
   }
 }
 

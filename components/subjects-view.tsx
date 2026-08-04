@@ -41,6 +41,7 @@ import type {
 import {
   currentPeriod,
   deadlineName,
+  getModalityLabel,
   getTypeLabel,
   periodKey,
   periodLabel,
@@ -56,10 +57,13 @@ import {
   useDeadlines,
 } from '@/lib/store'
 import {
+  combinedGrades,
+  deadlineGradeEntries,
   effectiveStatus,
   formatAverage,
   gradeAverage,
   isAtRisk,
+  isBlockedFromPromotion,
   MAX_GRADE,
   type Projection,
   projectNeeded,
@@ -117,7 +121,10 @@ export function SubjectsView() {
   const summary = useMemo(() => {
     const counts = { promocion: 0, regular: 0, libre: 0, aprobada: 0, enCurso: 0, atRisk: 0 }
     for (const s of subjects) {
-      const status = effectiveStatus(s, gradeConfig)
+      const subjectDeadlines = deadlinesBySubject.get(s.id) ?? []
+      const avg = gradeAverage(combinedGrades(s, subjectDeadlines))
+      const blocked = isBlockedFromPromotion(subjectDeadlines)
+      const status = effectiveStatus(s, avg, gradeConfig, blocked)
       const overdue = overdueBySubject.get(s.id) ?? 0
       if (status === 'promocion') counts.promocion++
       else if (status === 'regular') counts.regular++
@@ -127,7 +134,7 @@ export function SubjectsView() {
       if (isAtRisk(status, overdue)) counts.atRisk++
     }
     return { ...counts, total: subjects.length }
-  }, [subjects, gradeConfig, overdueBySubject])
+  }, [subjects, gradeConfig, overdueBySubject, deadlinesBySubject])
 
   // Agrupa materias por período; el actual primero, luego los demás descendentes.
   const groups = useMemo(() => {
@@ -356,16 +363,22 @@ function SubjectCard({
   const [newValue, setNewValue] = useState('')
   const [remaining, setRemaining] = useState(1)
 
+  // Notas manuales (editables acá) vs. notas combinadas con las de plazos
+  // cumplidos que "cuentan para el promedio" (Addendum 6) — estas últimas
+  // solo se editan desde el plazo (Registrar resultado), acá son de lectura.
   const grades = subject.grades ?? []
-  const avg = gradeAverage(grades)
-  const status = effectiveStatus(subject, config)
-  const suggested = suggestStatus(subject, config)
+  const fromDeadlines = deadlineGradeEntries(deadlines)
+  const allGrades = [...grades, ...fromDeadlines]
+  const avg = gradeAverage(allGrades)
+  const blocked = isBlockedFromPromotion(deadlines)
+  const status = effectiveStatus(subject, avg, config, blocked)
+  const suggested = suggestStatus(avg, config, blocked)
   const meta = STATUS_META[status]
   const atRisk = isAtRisk(status, overduePending)
 
   // ¿Qué promedio necesitás en las notas que faltan para promocionar / regularizar?
-  const promoProj = projectNeeded(grades, remaining, config.promocion)
-  const regProj = projectNeeded(grades, remaining, config.regular)
+  const promoProj = projectNeeded(allGrades, remaining, config.promocion)
+  const regProj = projectNeeded(allGrades, remaining, config.regular)
 
   // Plazos de la materia: pendientes (por fecha ascendente) y cumplidos.
   const pending = deadlines
@@ -399,6 +412,7 @@ function SubjectCard({
   }
 
   const setKind = (kind: SubjectKind) => updateSubject(subject.id, { kind })
+  const setProfessor = (professor: string) => updateSubject(subject.id, { professor })
 
   const setStatus = (value: string) => {
     updateSubject(subject.id, {
@@ -444,8 +458,9 @@ function SubjectCard({
             )}
           </span>
           <span className="text-xs text-muted-foreground">
-            {subjectKindLabel(subject.kind)} · {grades.length}{' '}
-            {grades.length === 1 ? 'nota' : 'notas'}
+            {subjectKindLabel(subject.kind)}
+            {subject.professor && ` · Prof. ${subject.professor}`} · {allGrades.length}{' '}
+            {allGrades.length === 1 ? 'nota' : 'notas'}
             {avg != null && ` · promedio ${formatAverage(avg)}`}
           </span>
         </span>
@@ -478,6 +493,32 @@ function SubjectCard({
             </div>
           )}
 
+          {/* Bloqueo por plazo obligatorio reprobado (Addendum 6) */}
+          {blocked && (
+            <div className="flex items-start gap-2 rounded-lg bg-warning/10 p-2.5 text-warning">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <p className="text-xs font-medium text-pretty">
+                No promocionás aunque el promedio alcance: tenés un plazo marcado &quot;obligatorio
+                aprobar&quot; que está reprobado.
+              </p>
+            </div>
+          )}
+
+          {/* Profesor/a */}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`professor-${subject.id}`} className="text-xs">
+              Profesor/a <span className="text-muted-foreground">(opcional)</span>
+            </Label>
+            <Input
+              id={`professor-${subject.id}`}
+              value={subject.professor ?? ''}
+              onChange={(e) => setProfessor(e.target.value)}
+              placeholder="Ej: María Gómez"
+              maxLength={60}
+              className="h-8"
+            />
+          </div>
+
           {/* Plazos vinculados a la materia */}
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs">Plazos</Label>
@@ -503,6 +544,7 @@ function SubjectCard({
                       </span>
                       <span className="shrink-0 text-[0.7rem] text-muted-foreground">
                         {getTypeLabel(d.type)}
+                        {getModalityLabel(d.modality) ? ` · ${getModalityLabel(d.modality)}` : ''}
                       </span>
                       <span
                         className={`shrink-0 text-[0.7rem] font-semibold tabular-nums ${
@@ -759,12 +801,14 @@ function AddSubjectDialog({
   nextColorIndex: number
 }) {
   const [name, setName] = useState('')
+  const [professor, setProfessor] = useState('')
   const [kind, setKind] = useState<SubjectKind>('materia')
   const [year, setYear] = useState(String(defaultPeriod.year))
   const [semester, setSemester] = useState(String(defaultPeriod.semester))
 
   const reset = () => {
     setName('')
+    setProfessor('')
     setKind('materia')
     setYear(String(defaultPeriod.year))
     setSemester(String(defaultPeriod.semester))
@@ -777,6 +821,7 @@ function AddSubjectDialog({
     addSubjectToCareer({
       id: newId(),
       name: trimmed,
+      professor: professor.trim() || undefined,
       color: subjectColorFor(nextColorIndex),
       kind,
       period: { year: Number(year) || defaultPeriod.year, semester: semester === '2' ? 2 : 1 },
@@ -814,6 +859,19 @@ function AddSubjectDialog({
               placeholder="Ej: Álgebra"
               maxLength={60}
               autoFocus
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="new-subject-professor">
+              Profesor/a <span className="text-muted-foreground">(opcional)</span>
+            </Label>
+            <Input
+              id="new-subject-professor"
+              value={professor}
+              onChange={(e) => setProfessor(e.target.value)}
+              placeholder="Ej: María Gómez"
+              maxLength={60}
             />
           </div>
 
