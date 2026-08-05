@@ -42,6 +42,7 @@ import type {
 import {
   currentPeriod,
   deadlineName,
+  formatSchedule,
   getModalityLabel,
   getTypeLabel,
   periodKey,
@@ -471,6 +472,7 @@ function SubjectCard({
             {subject.professor && ` · Prof. ${subject.professor}`} · {allGrades.length}{' '}
             {allGrades.length === 1 ? 'nota' : 'notas'}
             {avg != null && ` · promedio ${formatAverage(avg)}`}
+            {subject.schedule && <> · {formatSchedule(subject.schedule)}</>}
           </span>
         </span>
         <span

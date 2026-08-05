@@ -13,6 +13,7 @@ export interface Subject {
   statusOverride?: AcademicStatus | null // estado forzado a mano; null = usar sugerido
   professor?: string // nombre del profesor/a — opcional, puede no saberse
   gradeConfig?: GradeConfig | null // criterio propio de la materia; null/ausente = usar el de la carrera
+  schedule?: DaySchedule | null // días y horarios de cursada; null/ausente = no definido
 }
 
 export type SubjectId = string
@@ -43,6 +44,18 @@ export interface GradeConfig {
 }
 
 export const DEFAULT_GRADE_CONFIG: GradeConfig = { promocion: 7, regular: 4 }
+
+/** Una franja horaria: días específicos + hora inicio/fin */
+export interface TimeSlot {
+  days: ('monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday')[]
+  startTime: string | null // HH:MM
+  endTime: string | null // HH:MM
+}
+
+/** Horario de cursada: puede haber múltiples franjas (ej. Lu-Mi 9-12, Ma 14-16) */
+export interface DaySchedule {
+  slots: TimeSlot[]
+}
 
 /** Paleta cíclica de colores identificatorios para materias nuevas. */
 export const SUBJECT_COLOR_VARS = [
@@ -116,6 +129,27 @@ export function getModalityLabel(modality: DeadlineModality | null): string | nu
 /** Tipos que admiten modalidad oral/escrito. */
 export function typeAllowsModality(type: DeadlineType): boolean {
   return type === 'tp' || type === 'examen'
+}
+
+const dayNames: Record<TimeSlot['days'][number], string> = {
+  monday: 'Lunes',
+  tuesday: 'Martes',
+  wednesday: 'Miércoles',
+  thursday: 'Jueves',
+  friday: 'Viernes',
+}
+
+export function formatSchedule(schedule: DaySchedule | null | undefined): string | null {
+  if (!schedule || !schedule.slots.length) return null
+  return schedule.slots
+    .map((slot) => {
+      const dayLabels = slot.days.map((d) => dayNames[d]).join(', ')
+      if (slot.startTime && slot.endTime) {
+        return `${dayLabels} ${slot.startTime}-${slot.endTime}`
+      }
+      return dayLabels
+    })
+    .join(' | ')
 }
 
 // Types only created via the "reprobado" linked-instance flow (Addendum 2)

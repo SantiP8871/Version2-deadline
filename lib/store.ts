@@ -134,6 +134,7 @@ function normalizeSubject(s: Subject, fallbackPeriod: Period): Subject {
     statusOverride: s.statusOverride ?? null,
     professor: typeof s.professor === 'string' ? s.professor : undefined,
     gradeConfig: s.gradeConfig ?? null,
+    schedule: s.schedule ?? null,
   }
 }
 
