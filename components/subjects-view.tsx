@@ -33,6 +33,7 @@ import {
 import type {
   AcademicStatus,
   Deadline,
+  GradeConfig,
   GradeEntry,
   Period,
   Subject,
@@ -124,7 +125,7 @@ export function SubjectsView() {
       const subjectDeadlines = deadlinesBySubject.get(s.id) ?? []
       const avg = gradeAverage(combinedGrades(s, subjectDeadlines))
       const blocked = isBlockedFromPromotion(subjectDeadlines)
-      const status = effectiveStatus(s, avg, gradeConfig, blocked)
+      const status = effectiveStatus(s, avg, s.gradeConfig ?? gradeConfig, blocked)
       const overdue = overdueBySubject.get(s.id) ?? 0
       if (status === 'promocion') counts.promocion++
       else if (status === 'regular') counts.regular++
@@ -210,7 +211,7 @@ export function SubjectsView() {
               <SubjectCard
                 key={s.id}
                 subject={s}
-                config={gradeConfig}
+                defaultConfig={gradeConfig}
                 deadlines={deadlinesBySubject.get(s.id) ?? []}
                 overduePending={overdueBySubject.get(s.id) ?? 0}
               />
@@ -225,6 +226,7 @@ export function SubjectsView() {
         defaultPeriod={current}
         totalYears={career.totalYears}
         nextColorIndex={subjects.length}
+        defaultConfig={gradeConfig}
       />
       <CriteriaDialog
         open={criteriaOpen}
@@ -349,12 +351,12 @@ function ProjectionLine({
 
 function SubjectCard({
   subject,
-  config,
+  defaultConfig,
   deadlines,
   overduePending,
 }: {
   subject: Subject
-  config: { promocion: number; regular: number }
+  defaultConfig: GradeConfig
   deadlines: Deadline[]
   overduePending: number
 }) {
@@ -362,6 +364,10 @@ function SubjectCard({
   const [newLabel, setNewLabel] = useState('')
   const [newValue, setNewValue] = useState('')
   const [remaining, setRemaining] = useState(1)
+
+  // Criterio propio de la materia, si lo definió; si no, el de la carrera.
+  const config = subject.gradeConfig ?? defaultConfig
+  const hasOwnConfig = subject.gradeConfig != null
 
   // Notas manuales (editables acá) vs. notas combinadas con las de plazos
   // cumplidos que "cuentan para el promedio" (Addendum 6) — estas últimas
@@ -413,6 +419,9 @@ function SubjectCard({
 
   const setKind = (kind: SubjectKind) => updateSubject(subject.id, { kind })
   const setProfessor = (professor: string) => updateSubject(subject.id, { professor })
+  const setOwnConfig = (patch: Partial<GradeConfig>) =>
+    updateSubject(subject.id, { gradeConfig: { ...config, ...patch } })
+  const resetToDefaultConfig = () => updateSubject(subject.id, { gradeConfig: null })
 
   const setStatus = (value: string) => {
     updateSubject(subject.id, {
@@ -519,6 +528,66 @@ function SubjectCard({
             />
           </div>
 
+          {/* Condiciones de promoción propias de la materia */}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs">Condiciones de promoción</Label>
+              {hasOwnConfig && (
+                <button
+                  type="button"
+                  onClick={resetToDefaultConfig}
+                  className="text-[0.7rem] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                >
+                  Usar el de la carrera
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`crit-promo-${subject.id}`} className="text-[0.7rem] text-muted-foreground">
+                  Promociona ≥
+                </Label>
+                <Input
+                  id={`crit-promo-${subject.id}`}
+                  type="number"
+                  min={1}
+                  max={10}
+                  step="0.5"
+                  value={config.promocion}
+                  onChange={(e) => {
+                    const v = clampGrade(e.target.value)
+                    if (v != null) setOwnConfig({ promocion: v })
+                  }}
+                  className="h-8"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`crit-reg-${subject.id}`} className="text-[0.7rem] text-muted-foreground">
+                  Regulariza ≥
+                </Label>
+                <Input
+                  id={`crit-reg-${subject.id}`}
+                  type="number"
+                  min={1}
+                  max={10}
+                  step="0.5"
+                  value={config.regular}
+                  onChange={(e) => {
+                    const v = clampGrade(e.target.value)
+                    if (v != null) setOwnConfig({ regular: v })
+                  }}
+                  className="h-8"
+                />
+              </div>
+            </div>
+            {!hasOwnConfig && (
+              <p className="text-[0.7rem] text-muted-foreground text-pretty">
+                Usando el criterio general de la carrera — si lo cambiás acá, aplica solo a esta
+                materia.
+              </p>
+            )}
+          </div>
+
           {/* Plazos vinculados a la materia */}
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs">Plazos</Label>
@@ -536,7 +605,7 @@ function SubjectCard({
                       className="flex items-center gap-2 rounded-md bg-secondary/40 px-2 py-1.5"
                     >
                       <CalendarClock
-                        className={`size-3.5 shrink-0 ${overdue ? 'text-danger' : 'text-muted-foreground'}`}
+                        className={`size-3.5 shrink-0 ${overdue ? 'text-overdue' : 'text-muted-foreground'}`}
                         aria-hidden="true"
                       />
                       <span className="min-w-0 flex-1 truncate text-xs font-medium">
@@ -548,7 +617,7 @@ function SubjectCard({
                       </span>
                       <span
                         className={`shrink-0 text-[0.7rem] font-semibold tabular-nums ${
-                          overdue ? 'text-danger' : 'text-muted-foreground'
+                          overdue ? 'text-overdue' : 'text-muted-foreground'
                         }`}
                       >
                         {countdownLabel(d.date)}
@@ -793,23 +862,29 @@ function AddSubjectDialog({
   defaultPeriod,
   totalYears,
   nextColorIndex,
+  defaultConfig,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   defaultPeriod: Period
   totalYears: number
   nextColorIndex: number
+  defaultConfig: GradeConfig
 }) {
   const [name, setName] = useState('')
   const [professor, setProfessor] = useState('')
   const [kind, setKind] = useState<SubjectKind>('materia')
   const [year, setYear] = useState(String(defaultPeriod.year))
   const [semester, setSemester] = useState(String(defaultPeriod.semester))
+  const [promo, setPromo] = useState(String(defaultConfig.promocion))
+  const [reg, setReg] = useState(String(defaultConfig.regular))
 
   const reset = () => {
     setName('')
     setProfessor('')
     setKind('materia')
+    setPromo(String(defaultConfig.promocion))
+    setReg(String(defaultConfig.regular))
     setYear(String(defaultPeriod.year))
     setSemester(String(defaultPeriod.semester))
   }
@@ -818,6 +893,9 @@ function AddSubjectDialog({
     e.preventDefault()
     const trimmed = name.trim()
     if (!trimmed) return
+    const p = Math.max(1, Math.min(10, Number(promo) || defaultConfig.promocion))
+    const r = Math.max(1, Math.min(p, Number(reg) || defaultConfig.regular))
+    const usesDefault = p === defaultConfig.promocion && r === defaultConfig.regular
     addSubjectToCareer({
       id: newId(),
       name: trimmed,
@@ -827,6 +905,7 @@ function AddSubjectDialog({
       period: { year: Number(year) || defaultPeriod.year, semester: semester === '2' ? 2 : 1 },
       grades: [],
       statusOverride: null,
+      gradeConfig: usesDefault ? null : { promocion: p, regular: r },
     })
     reset()
     onOpenChange(false)
@@ -901,6 +980,43 @@ function AddSubjectDialog({
             </div>
           </div>
 
+          <div className="flex flex-col gap-2">
+            <Label>
+              Condiciones de promoción{' '}
+              <span className="text-muted-foreground">(opcional, ya viene con el de la carrera)</span>
+            </Label>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="new-subject-promo" className="text-xs text-muted-foreground">
+                  Promociona ≥
+                </Label>
+                <Input
+                  id="new-subject-promo"
+                  type="number"
+                  min={1}
+                  max={10}
+                  step="0.5"
+                  value={promo}
+                  onChange={(e) => setPromo(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="new-subject-reg" className="text-xs text-muted-foreground">
+                  Regulariza ≥
+                </Label>
+                <Input
+                  id="new-subject-reg"
+                  type="number"
+                  min={1}
+                  max={10}
+                  step="0.5"
+                  value={reg}
+                  onChange={(e) => setReg(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">
               <Label htmlFor="new-subject-year">Año</Label>
@@ -947,7 +1063,7 @@ function AddSubjectDialog({
 
 // ── Diálogo: criterios de aprobación ─────────────────────────────
 
-function CriteriaDialog({
+export function CriteriaDialog({
   open,
   onOpenChange,
   promocion,

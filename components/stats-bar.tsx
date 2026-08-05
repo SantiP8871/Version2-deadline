@@ -52,8 +52,8 @@ export function StatsBar({ deadlines }: StatsBarProps) {
       label: 'Vencidos',
       value: stats.overdue,
       icon: AlertOctagon,
-      color: 'text-danger',
-      chip: 'bg-danger/15 text-danger',
+      color: 'text-overdue',
+      chip: 'bg-overdue/15 text-overdue',
     },
   ]
 

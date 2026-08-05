@@ -12,6 +12,7 @@ export interface Subject {
   grades?: GradeEntry[] // notas cargadas manualmente
   statusOverride?: AcademicStatus | null // estado forzado a mano; null = usar sugerido
   professor?: string // nombre del profesor/a — opcional, puede no saberse
+  gradeConfig?: GradeConfig | null // criterio propio de la materia; null/ausente = usar el de la carrera
 }
 
 export type SubjectId = string

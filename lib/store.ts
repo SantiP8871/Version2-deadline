@@ -133,6 +133,7 @@ function normalizeSubject(s: Subject, fallbackPeriod: Period): Subject {
     grades: Array.isArray(s.grades) ? s.grades : [],
     statusOverride: s.statusOverride ?? null,
     professor: typeof s.professor === 'string' ? s.professor : undefined,
+    gradeConfig: s.gradeConfig ?? null,
   }
 }
 

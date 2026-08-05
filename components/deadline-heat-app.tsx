@@ -1,12 +1,29 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CalendarDays, Flame, GraduationCap, Layers, Plus } from 'lucide-react'
+import {
+  CalendarDays,
+  Flame,
+  GraduationCap,
+  Layers,
+  Plus,
+  Settings,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import type { Deadline, SubjectId } from '@/lib/types'
 import { useCareer, useDeadlines } from '@/lib/store'
 import { CalendarView } from './calendar-view'
 import { CareerBadge } from './career-badge'
+import { CriteriaDialog } from './subjects-view'
 import { DataBackup } from './data-backup'
 import { DayDialog } from './day-dialog'
 import { DeadlineForm } from './deadline-form'
@@ -25,6 +42,7 @@ export function DeadlineHeatApp() {
   // Sin materias configuradas → guiar al setup antes de poder cargar plazos
   const needsSetup = career.subjects.length === 0
   const [configOpen, setConfigOpen] = useState(false)
+  const [criteriaOpen, setCriteriaOpen] = useState(false)
   const [view, setView] = useState<View>('calendario')
 
   const [filter, setFilter] = useState<SubjectId | null>(null)
@@ -79,6 +97,27 @@ export function DeadlineHeatApp() {
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button variant="outline" size="icon" aria-label="Configuración">
+                    <Settings className="size-4" />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent>
+                <DropdownMenuLabel>Configuración</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setConfigOpen(true)}>
+                  <GraduationCap className="size-4" />
+                  Editar carrera y materias
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setCriteriaOpen(true)}>
+                  <SlidersHorizontal className="size-4" />
+                  Criterio de aprobación por defecto
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <ThemeSelector />
             <DataBackup />
           </div>
@@ -192,6 +231,12 @@ export function DeadlineHeatApp() {
         onEdit={openEditForm}
       />
       <ResultDialog deadline={completing} onClose={() => setCompleting(null)} />
+      <CriteriaDialog
+        open={criteriaOpen}
+        onOpenChange={setCriteriaOpen}
+        promocion={career.gradeConfig.promocion}
+        regular={career.gradeConfig.regular}
+      />
     </main>
   )
 }

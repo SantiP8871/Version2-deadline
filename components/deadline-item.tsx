@@ -54,7 +54,7 @@ export function DeadlineItem({ deadline, onLoadResult, onEdit }: DeadlineItemPro
         hasResult
           ? 'bg-secondary/40 opacity-70'
           : overdue
-            ? 'border-danger/30 bg-danger/8'
+            ? 'border-overdue/30 bg-overdue/8'
             : urgent
               ? 'border-warning/30 bg-warning/8'
               : 'bg-secondary/40'
@@ -101,7 +101,7 @@ export function DeadlineItem({ deadline, onLoadResult, onEdit }: DeadlineItemPro
           {isPending && (
             <span
               className={`inline-flex items-center gap-1 font-mono font-semibold ${
-                overdue ? 'text-danger' : urgent ? 'text-warning' : 'text-foreground/80'
+                overdue ? 'text-overdue' : urgent ? 'text-warning' : 'text-foreground/80'
               }`}
             >
               <Clock className="size-3" aria-hidden="true" />

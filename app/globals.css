@@ -43,6 +43,7 @@
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-linked: var(--linked);
+  --color-overdue: var(--overdue);
   --color-on-accent: var(--on-accent);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -93,6 +94,7 @@
   --warning: #fb923c;
   --info: #7dd3fc;
   --linked: #fcd34d;
+  --overdue: #c084fc;
   --on-accent: oklch(0.16 0.012 265);
   /* Importancia */
   --imp-bajo: #94a3b8;
@@ -168,6 +170,7 @@
   --warning: #ea580c;
   --info: #0369a1;
   --linked: #b45309;
+  --overdue: #9333ea;
   --on-accent: #ffffff;
   --imp-bajo: #64748b;
   --imp-medio: #a16207;
@@ -238,6 +241,7 @@
   --warning: #c9813f;
   --info: #5f92b8;
   --linked: #ab8a3c;
+  --overdue: #9a86c9;
   --on-accent: oklch(0.3 0.02 285);
   --imp-bajo: #8b93a7;
   --imp-medio: #ab8a3c;
