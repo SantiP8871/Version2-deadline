@@ -50,6 +50,7 @@ export function CareerBadge({ open: controlledOpen, onOpenChange, hideBadge }: C
   const [totalYears, setTotalYears] = useState(String(career.totalYears))
   const [subjects, setSubjects] = useState<Subject[]>(career.subjects)
   const [newSubject, setNewSubject] = useState('')
+  const [newProfessor, setNewProfessor] = useState('')
 
   useEffect(() => {
     if (open) {
@@ -59,6 +60,7 @@ export function CareerBadge({ open: controlledOpen, onOpenChange, hideBadge }: C
       setTotalYears(String(career.totalYears))
       setSubjects(career.subjects)
       setNewSubject('')
+      setNewProfessor('')
     }
   }, [open, career])
 
@@ -70,6 +72,7 @@ export function CareerBadge({ open: controlledOpen, onOpenChange, hideBadge }: C
       {
         id: newSubjectId(),
         name: trimmed,
+        professor: newProfessor.trim() || undefined,
         color: subjectColorFor(prev.length),
         kind: 'materia',
         period: currentPeriod(career),
@@ -78,10 +81,15 @@ export function CareerBadge({ open: controlledOpen, onOpenChange, hideBadge }: C
       },
     ])
     setNewSubject('')
+    setNewProfessor('')
   }
 
   const renameSubject = (id: string, next: string) => {
     setSubjects((prev) => prev.map((s) => (s.id === id ? { ...s, name: next } : s)))
+  }
+
+  const setSubjectProfessor = (id: string, next: string) => {
+    setSubjects((prev) => prev.map((s) => (s.id === id ? { ...s, professor: next } : s)))
   }
 
   const removeSubject = (id: string) => {
@@ -99,7 +107,7 @@ export function CareerBadge({ open: controlledOpen, onOpenChange, hideBadge }: C
       semester: semester === '2' ? 2 : 1,
       totalYears: total,
       subjects: subjects
-        .map((s) => ({ ...s, name: s.name.trim() }))
+        .map((s) => ({ ...s, name: s.name.trim(), professor: s.professor?.trim() || undefined }))
         .filter((s) => s.name.length > 0),
     })
     setOpen(false)
@@ -193,31 +201,41 @@ export function CareerBadge({ open: controlledOpen, onOpenChange, hideBadge }: C
                   Agregá al menos una materia para poder cargar plazos.
                 </p>
               )}
-              <ul className="flex max-h-52 flex-col gap-1.5 overflow-y-auto">
+              <ul className="flex max-h-60 flex-col gap-2 overflow-y-auto">
                 {subjects.map((s) => (
-                  <li key={s.id} className="flex items-center gap-2">
-                    <span
-                      className="size-3 shrink-0 rounded-full"
-                      style={{ backgroundColor: s.color }}
-                      aria-hidden="true"
-                    />
+                  <li key={s.id} className="flex flex-col gap-1 rounded-md border p-1.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="size-3 shrink-0 rounded-full"
+                        style={{ backgroundColor: s.color }}
+                        aria-hidden="true"
+                      />
+                      <Input
+                        value={s.name}
+                        onChange={(e) => renameSubject(s.id, e.target.value)}
+                        maxLength={60}
+                        aria-label={`Nombre de la materia ${s.name}`}
+                        className="h-8"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => removeSubject(s.id)}
+                        aria-label={`Eliminar materia ${s.name}`}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
                     <Input
-                      value={s.name}
-                      onChange={(e) => renameSubject(s.id, e.target.value)}
+                      value={s.professor ?? ''}
+                      onChange={(e) => setSubjectProfessor(s.id, e.target.value)}
+                      placeholder="Profesor/a (opcional)"
                       maxLength={60}
-                      aria-label={`Nombre de la materia ${s.name}`}
-                      className="h-8"
+                      aria-label={`Profesor de ${s.name}`}
+                      className="ml-5 h-7 text-xs"
                     />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
-                      onClick={() => removeSubject(s.id)}
-                      aria-label={`Eliminar materia ${s.name}`}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
                   </li>
                 ))}
               </ul>
@@ -234,6 +252,20 @@ export function CareerBadge({ open: controlledOpen, onOpenChange, hideBadge }: C
                   placeholder="Nueva materia…"
                   maxLength={60}
                   aria-label="Nombre de la nueva materia"
+                  className="h-8"
+                />
+                <Input
+                  value={newProfessor}
+                  onChange={(e) => setNewProfessor(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                      e.preventDefault()
+                      addSubject()
+                    }
+                  }}
+                  placeholder="Profesor/a (opcional)"
+                  maxLength={60}
+                  aria-label="Profesor de la nueva materia"
                   className="h-8"
                 />
                 <Button
